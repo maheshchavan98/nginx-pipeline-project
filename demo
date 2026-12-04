@@ -1,0 +1,54 @@
+pipeline {
+    agent {label 'slave'}
+
+    stages {
+        stage('coode') {
+            steps {
+                echo 'this is cloning stage'
+                git url: 'https://github.com/maheshchavan98/nginx.git', branch:'main'
+                echo 'cloning successful'
+            }
+        }
+        stage('build'){
+            steps{
+                
+                echo 'this is build stage'
+                sh 'docker build -t nginx .'
+                sh 'docker images'
+                echo 'images build sucessful'
+                
+            }
+        }
+        stage('push to dockerhub'){
+            steps{
+                
+            echo "this step will push the image into dockerhub"
+            withCredentials([usernamePassword(
+                credentialsId: 'DockerHubCred',
+                usernameVariable: 'DockerUser',
+                passwordVariable: 'DockerPass')])
+            {
+            sh '''
+            docker login \
+            -u "$DockerUser" \
+            --password-stdin <<< "$DockerPass" 
+            
+            docker image tag nginx:latest \
+            "$DockerUser/nginx:latest"
+            
+            docker push "$DockerUser/nginx:latest"
+            '''
+            }
+            }
+        }
+        stage('deploy'){
+            steps{
+                
+                echo 'this is deployment stage'
+                sh 'docker compose up -d'
+                sh 'docker ps'
+                echo 'container deployement successsful'
+            }
+        }
+    }
+}
